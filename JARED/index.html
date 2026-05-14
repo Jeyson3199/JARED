@@ -1,0 +1,332 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>JARED - Gestión de Turnos</title>
+    <style>
+        :root {
+            --primary-green: #2ecc71;
+            --dark-green: #27ae60;
+            --receive-color: #f1c40f;
+            --bg-color: #f4f7f6;
+        }
+
+        body {
+            font-family: 'Segoe UI', sans-serif;
+            background-color: var(--bg-color);
+            margin: 0;
+            padding: 20px;
+            display: flex;
+            justify-content: center;
+        }
+
+        .container {
+            background: white;
+            padding: 25px;
+            border-radius: 20px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.1);
+            width: 100%;
+            max-width: 420px;
+        }
+
+        h1 { text-align: center; color: #333; margin: 0; margin-bottom: 5px; }
+        .brand-subtitle { text-align: center; color: #888; font-size: 0.85rem; margin-bottom: 20px; }
+
+        /* Estilos del Formulario Dinámico */
+        .config-form { display: flex; flex-direction: column; gap: 12px; }
+        .config-form label { font-size: 0.9rem; color: #666; font-weight: 600; margin-bottom: -5px; }
+        .config-form input {
+            padding: 12px;
+            border: 1px solid #ddd;
+            border-radius: 8px;
+            font-size: 1rem;
+        }
+
+        .person-entry {
+            display: grid;
+            grid-template-columns: 1fr 2fr;
+            gap: 10px;
+            background: #f9f9f9;
+            padding: 10px;
+            border-radius: 8px;
+            border: 1px dashed #ccc;
+        }
+
+        .btn-add {
+            background: #3498db;
+            color: white;
+            border: none;
+            padding: 10px;
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 0.85rem;
+            margin-bottom: 15px;
+            font-weight: bold;
+        }
+
+        /* Estilos del Calendario Dinámico */
+        .calendar-grid {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr); /* Volvemos a 4 columnas para mejor espacio */
+            gap: 10px;
+            margin-top: 20px;
+            max-height: 400px;
+            overflow-y: auto;
+            padding-right: 5px;
+        }
+
+        .day-card {
+            background: #f8f9fa;
+            border: 1px solid #e1e8ed;
+            border-radius: 10px;
+            padding: 10px 5px;
+            text-align: center;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            min-height: 70px;
+            box-sizing: border-box;
+        }
+
+        .day-card .turn-num { font-size: 0.75rem; color: #888; }
+        .day-card .date-text { font-size: 0.85rem; font-weight: bold; color: #333; margin: 2px 0; }
+        .day-card .status-icon { font-size: 0.7rem; color: #bbb; }
+
+        /* Estados visuales interactivos (Verde Completo) */
+        .day-card.selected { 
+            background-color: var(--primary-green) !important; 
+            border-color: var(--dark-green);
+        }
+        .day-card.selected .date-text, 
+        .day-card.selected .turn-num,
+        .day-card.selected .status-icon { color: white; }
+
+        /* Día de recibo con borde de color y aviso de nombre */
+        .day-card.receive-day { 
+            border: 2px dashed var(--receive-color);
+            background-color: #fef9e7;
+        }
+        .day-card.receive-day .turn-num { color: #b7950b; font-weight: bold; }
+        .day-card.receive-day .status-icon { color: #b7950b; font-weight: bold; font-size: 0.65rem; }
+
+        /* Estadísticas de la pantalla */
+        .stats {
+            background: #f9f9f9;
+            padding: 15px;
+            border-radius: 12px;
+            margin: 20px 0;
+            text-align: center;
+            border: 1px solid #eee;
+        }
+        .total-money { font-size: 2.2rem; font-weight: bold; color: var(--dark-green); }
+        .meta-text { font-size: 0.85rem; color: #666; margin-top: 5px; }
+
+        .hidden { display: none; }
+
+        .btn-main {
+            background: var(--primary-green);
+            color: white;
+            border: none;
+            padding: 15px;
+            border-radius: 10px;
+            font-weight: bold;
+            cursor: pointer;
+            width: 100%;
+            font-size: 1rem;
+            box-shadow: 0 4px 12px rgba(46, 204, 113, 0.3);
+        }
+        .btn-main:active { transform: scale(0.98); }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h1>JARED</h1>
+    <div class="brand-subtitle">Control Profesional de Cadenas</div>
+
+    <div id="setup-screen">
+        <div class="config-form">
+            <label>Fecha de Inicio de la Cadena</label>
+            <input type="date" id="startDate">
+            
+            <label>Total de Personas (Días totales)</label>
+            <input type="number" id="numPeople" placeholder="Ej: 65">
+            
+            <label>Asignar Turnos de Recibo</label>
+            <div id="people-list">
+                <div class="person-entry">
+                    <input type="number" class="turn-input" placeholder="Turno (Ej: 55)">
+                    <input type="text" class="name-input" placeholder="Nombre (Ej: Jason)">
+                </div>
+            </div>
+            <button type="button" class="btn-add" onclick="addPersonField()">+ Agregar otra persona</button>
+            
+            <button class="btn-main" onclick="startApp()">CALCULAR Y GENERAR</button>
+        </div>
+    </div>
+
+    <div id="app-screen" class="hidden">
+        <div class="stats">
+            <div id="displayTotal" class="total-money">$0</div>
+            <div id="displayMeta" class="meta-text">Meta Total: $0</div>
+        </div>
+        
+        <div style="font-size: 0.85rem; font-weight: bold; color: #555; margin-bottom: 5px;">
+            Presiona cada día para registrar el pago ($20.000):
+        </div>
+        
+        <div id="calendar" class="calendar-grid"></div>
+        
+        <button class="btn-main" style="margin-top: 20px; background: #e74c3c; box-shadow: none;" onclick="resetChain()">REINICIAR CADENA</button>
+    </div>
+</div>
+
+<script>
+    /* --- LÓGICA DE PROGRAMACIÓN (JAVASCRIPT) --- */
+    const VALOR_DIA = 20000;
+    let listadoDiasPagados = [];
+
+    window.onload = function() {
+        if (localStorage.getItem('jared_config_v3')) {
+            cargarAppGuardada();
+        }
+    };
+
+    function addPersonField() {
+        const container = document.getElementById('people-list');
+        const div = document.createElement('div');
+        div.className = 'person-entry';
+        div.style.marginTop = "8px";
+        div.innerHTML = `
+            <input type="number" class="turn-input" placeholder="Turno">
+            <input type="text" class="name-input" placeholder="Nombre">
+        `;
+        container.appendChild(div);
+    }
+
+    function startApp() {
+        const startStr = document.getElementById('startDate').value;
+        const peopleCount = parseInt(document.getElementById('numPeople').value);
+        
+        const turnInputs = document.querySelectorAll('.turn-input');
+        const nameInputs = document.querySelectorAll('.name-input');
+        
+        let asignaciones = {};
+        turnInputs.forEach((el, index) => {
+            if(el.value) {
+                asignaciones[parseInt(el.value)] = nameInputs[index].value || "Alguien";
+            }
+        });
+
+        if (!startStr || !peopleCount) {
+            alert("Por favor, completa los campos de fecha y total de personas.");
+            return;
+        }
+
+        const config = {
+            fechaInicio: startStr,
+            totalPersonas: peopleCount,
+            asignaciones: asignaciones
+        };
+
+        localStorage.setItem('jared_config_v3', JSON.stringify(config));
+        localStorage.setItem('jared_pagos_v3', JSON.stringify([]));
+
+        ejecutarApp(config, []);
+    }
+
+    function cargarAppGuardada() {
+        const config = JSON.parse(localStorage.getItem('jared_config_v3'));
+        const pagos = JSON.parse(localStorage.getItem('jared_pagos_v3')) || [];
+        ejecutarApp(config, pagos);
+    }
+
+    function ejecutarApp(config, pagos) {
+        listadoDiasPagados = pagos;
+        
+        document.getElementById('setup-screen').classList.add('hidden');
+        document.getElementById('app-screen').classList.remove('hidden');
+
+        const metaCalculada = config.totalPersonas * VALOR_DIA;
+        document.getElementById('displayMeta').innerText = `Meta de la cadena: ${metaCalculada.toLocaleString('es-CO', {style: 'currency', currency: 'COP', minimumFractionDigits: 0})}`;
+
+        renderCalendar(config);
+        recalcularFinanzas();
+    }
+
+    function renderCalendar(config) {
+        const calendarEl = document.getElementById('calendar');
+        calendarEl.innerHTML = ""; 
+        
+        const fechaBase = new Date(config.fechaInicio + "T00:00:00");
+
+        for (let i = 1; i <= config.totalPersonas; i++) {
+            const fechaCalculada = new Date(fechaBase);
+            fechaCalculada.setDate(fechaBase.getDate() + (i - 1));
+
+            const opcionesFecha = { day: 'numeric', month: 'short' };
+            const fechaCorta = fechaCalculada.toLocaleDateString('es-CO', opcionesFecha);
+
+            const dayCard = document.createElement('div');
+            dayCard.className = 'day-card';
+            
+            // Verificamos si este turno tiene un nombre asignado (ej: Jason o Irma)
+            const nombreAsignado = config.asignaciones[i];
+
+            if (nombreAsignado) {
+                dayCard.classList.add('receive-day');
+                dayCard.innerHTML = `<span class="turn-num">#${i} - ${nombreAsignado}</span><span class="date-text">${fechaCorta}</span><span class="status-icon">🎁 RECIBE</span>`;
+            } else {
+                dayCard.innerHTML = `<span class="turn-num">Turno ${i}</span><span class="date-text">${fechaCorta}</span><span class="status-icon">⏳ Pendiente</span>`;
+            }
+
+            // Si ya estaba pagado en memoria, lo pintamos de verde y cambiamos el texto
+            if (listadoDiasPagados.includes(i)) {
+                dayCard.classList.add('selected');
+                const icon = dayCard.querySelector('.status-icon');
+                if (icon) icon.innerText = "✅ Pagado";
+            }
+
+            // Lógica interactiva del clic
+            dayCard.onclick = function() {
+                this.classList.toggle('selected');
+                const icon = this.querySelector('.status-icon');
+
+                if (this.classList.contains('selected')) {
+                    if (icon) icon.innerText = "✅ Pagado";
+                    listadoDiasPagados.push(i);
+                } else {
+                    if (icon) {
+                        // Si se desmarca, regresa a su estado original (si tiene nombre o si era pendiente común)
+                        icon.innerText = nombreAsignado ? "🎁 RECIBE" : "⏳ Pendiente";
+                    }
+                    listadoDiasPagados = listadoDiasPagados.filter(item => item !== i);
+                }
+
+                localStorage.setItem('jared_pagos_v3', JSON.stringify(listadoDiasPagados));
+                recalcularFinanzas();
+            };
+
+            calendarEl.appendChild(dayCard);
+        }
+    }
+
+    function recalcularFinanzas() {
+        const total = listadoDiasPagados.length * VALOR_DIA;
+        document.getElementById('displayTotal').innerText = total.toLocaleString('es-CO', {style: 'currency', currency: 'COP', minimumFractionDigits: 0});
+    }
+
+    function resetChain() {
+        if (confirm("¿Estás seguro de que quieres REINICIAR la app JARED? Se borrará todo el progreso actual.")) {
+            localStorage.clear();
+            location.reload();
+        }
+    }
+</script>
+
+</body>
+</html>
